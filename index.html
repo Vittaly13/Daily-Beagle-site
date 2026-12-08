@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Beagle — Персональный AI-фильтр новостей в Telegram</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключение шрифта Montserrat и Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Montserrat', 'sans-serif'],
+                        display: ['Montserrat', 'sans-serif'],
+                    },
+                    colors: {
+                        beagle: {
+                            blue: '#0B3B8C',
+                            blueDark: '#072863',
+                            mint: '#00D084',
+                            mintLight: '#E6FBF3',
+                            card: '#F3F4F6',
+                            text: '#1E293B',
+                            muted: '#475569'
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 10px 30px -5px rgba(11, 59, 140, 0.08)',
+                        'phone': '0 25px 50px -12px rgba(11, 59, 140, 0.18)'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Кастомные стили для плавных анимаций и элементов в стиле презентации */
+        body {
+            background-color: #FFFFFF;
+            color: #1E293B;
+            overflow-x: hidden;
+        }
+
+        .mint-underline {
+            height: 2px;
+            background-color: #00D084;
+        }
+
+        .card-hover {
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px -8px rgba(11, 59, 140, 0.12);
+        }
+
+        /* Анимация появления сообщений в превью Telegram */
+        @keyframes msgFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .msg-animate {
+            animation: msgFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Кастомный скроллбар внутри мокапа чата */
+        .chat-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .chat-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb {
+            background: rgba(11, 59, 140, 0.2);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-beagle-mint selection:text-beagle-blue">
+
+    <!-- Уведомление-тост (вместо alert) -->
+    <div id="toast-notification" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 bg-beagle-blue text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 max-w-sm border border-beagle-mint/30">
+        <span class="w-2.5 h-2.5 rounded-full bg-beagle-mint shrink-0"></span>
+        <p id="toast-message" class="text-sm font-medium">Переход в Telegram-бот Daily Beagle...</p>
+    </div>
+
+    <!-- 1. НАВИГАЦИЯ (HEADER) -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 sm:h-20">
+                <!-- Логотип как в левом верхнем углу слайдов -->
+                <a href="#" class="flex items-center gap-2.5 group">
+                    <div class="w-8 h-8 rounded-xl bg-beagle-blue flex items-center justify-center text-white font-bold text-sm shadow-sm group-hover:bg-beagle-blueDark transition-colors">
+                        DB
+                    </div>
+                    <span class="text-beagle-blue font-semibold text-lg tracking-tight">Daily Beagle</span>
+                </a>
+
+                <!-- Навигация для десктопа -->
+                <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-beagle-muted">
+                    <a href="#how-it-works" class="hover:text-beagle-blue transition-colors">Как работает</a>
+                    <a href="#benefits" class="hover:text-beagle-blue transition-colors">Преимущества</a>
+                    <a href="#audience" class="hover:text-beagle-blue transition-colors">Для кого</a>
+                    <a href="#comparison" class="hover:text-beagle-blue transition-colors">Сравнение</a>
+                    <a href="#pricing" class="hover:text-beagle-blue transition-colors">Тарифы</a>
+                </nav>
+
+                <!-- Кнопка действия + бургер-меню для мобильных -->
+                <div class="flex items-center gap-3">
+                    <a href="https://t.me/DailyBeagle_bot" target="_blank" rel="noopener" onclick="handleBotClick(event)" class="inline-flex items-center gap-2 bg-beagle-blue hover:bg-beagle-blueDark text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-xl transition-all shadow-sm">
+                        <svg class="w-4 h-4 text-beagle-mint" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+                        </svg>
+                        <span>@DailyBeagle_bot</span>
+                    </a>
+
+                    <button id="mobile-menu-btn" aria-label="Открыть меню" class="md:hidden p-2 rounded-xl text-beagle-blue hover:bg-beagle-card transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Фирменная мятная линия-разделитель как на слайдах -->
+        <div class="w-full mint-underline opacity-80"></div>
+
+        <!-- Мобильное выпадающее меню -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-gray-100 px-4 pt-3 pb-5 space-y-2 shadow-lg">
+            <a href="#how-it-works" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-beagle-text hover:bg-beagle-card">Как работает</a>
+            <a href="#benefits" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-beagle-text hover:bg-beagle-card">Преимущества</a>
+            <a href="#audience" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-beagle-text hover:bg-beagle-card">Для кого</a>
+            <a href="#comparison" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-beagle-text hover:bg-beagle-card">Сравнение</a>
+            <a href="#pricing" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-beagle-text hover:bg-beagle-card">Тарифы</a>
+        </div>
+    </header>
+
+    <main>
+        <!-- 2. ПЕРВЫЙ ЭКРАН (HERO) + ИНТЕРАКТИВНЫЙ МОКАП TELEGRAM -->
+        <section class="pt-10 pb-16 sm:pt-16 sm:pb-24">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                    
+                    <!-- Левая колонка: УТП и кнопки -->
+                    <div class="lg:col-span-6 space-y-6">
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-beagle-card border border-beagle-mint/40">
+                            <span class="w-2 h-2 rounded-full bg-beagle-mint animate-pulse"></span>
+                            <span class="text-xs font-semibold text-beagle-blue uppercase tracking-wider">AI-мониторинг сайтов и форумов</span>
+                        </div>
+
+                        <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-bold text-beagle-blue leading-[1.18] tracking-tight">
+                            Ваш персональный AI-фильтр новостей прямо в Telegram
+                        </h1>
+
+                        <p class="text-base sm:text-lg text-beagle-muted leading-relaxed">
+                            Укажите ссылки на нужные сайты и форумы и задайте тему. Daily Beagle ежедневно проанализирует новые публикации, отсеет информационный шум и пришлет короткую выжимку самого важного.
+                        </p>
+
+                        <!-- Кнопки CTA -->
+                        <div class="flex flex-col sm:flex-row gap-3.5 pt-2">
+                            <a href="https://t.me/DailyBeagle_bot" target="_blank" rel="noopener" onclick="handleBotClick(event)" class="inline-flex items-center justify-center gap-2.5 bg-beagle-blue hover:bg-beagle-blueDark text-white font-semibold px-7 py-4 rounded-2xl transition-all shadow-soft text-sm sm:text-base">
+                                <svg class="w-5 h-5 text-beagle-mint" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+                                </svg>
+                                <span>Запустить @DailyBeagle_bot</span>
+                            </a>
+                            <a href="#demo-preview" class="inline-flex items-center justify-center gap-2 bg-beagle-card hover:bg-gray-200/80 text-beagle-blue font-semibold px-6 py-4 rounded-2xl transition-colors text-sm sm:text-base">
+                                <span>Посмотреть пример</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </a>
+                        </div>
+
+                        <!-- Мини-метрики доверия -->
+                        <div class="pt-4 grid grid-cols-3 gap-4 border-t border-gray-100">
+                            <div>
+                                <div class="text-xl sm:text-2xl font-bold text-beagle-blue">1 мин</div>
+                                <div class="text-xs text-beagle-muted mt-0.5">Настройка источников</div>
+                            </div>
+                            <div>
+                                <div class="text-xl sm:text-2xl font-bold text-beagle-blue">до 85%</div>
+                                <div class="text-xs text-beagle-muted mt-0.5">Экономия времени</div>
+                            </div>
+                            <div>
+                                <div class="text-xl sm:text-2xl font-bold text-beagle-blue">24/7</div>
+                                <div class="text-xs text-beagle-muted mt-0.5">Парсинг СМИ и форумов</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Правая колонка: Интерактивный мокап Telegram -->
+                    <div id="demo-preview" class="lg:col-span-6">
+                        <div class="bg-beagle-card p-3 sm:p-5 rounded-3xl shadow-phone border border-gray-200/70">
+                            
+                            <!-- Переключатель вкладок тем -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 px-1">
+                                <span class="text-xs font-semibold text-beagle-muted uppercase tracking-wider">Пример сводки:</span>
+                                <div class="inline-flex bg-white p-1 rounded-xl border border-gray-200/80 shadow-2xs" role="tablist">
+                                    <button type="button" data-topic="it" class="topic-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-beagle-blue text-white">
+                                        IT и AI
+                                    </button>
+                                    <button type="button" data-topic="study" class="topic-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-beagle-muted hover:text-beagle-blue">
+                                        Учеба и наука
+                                    </button>
+                                    <button type="button" data-topic="finance" class="topic-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-beagle-muted hover:text-beagle-blue">
+                                        Финансы и рынки
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Окно чата Telegram -->
+                            <div class="bg-white rounded-2xl overflow-hidden border border-gray-200/80">
+                                <!-- Шапка Telegram бота -->
+                                <div class="bg-beagle-blue text-white px-4 py-3 flex items-center justify-between">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-9 h-9 rounded-full bg-beagle-mint text-beagle-blue font-bold flex items-center justify-center text-sm shadow-inner">
+                                            🐶
+                                        </div>
+                                        <div>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="font-semibold text-sm">Daily Beagle</span>
+                                                <svg class="w-3.5 h-3.5 text-beagle-mint" viewBox="0 0 24 24" fill="currentColor">
+                                                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                                                </svg>
+                                            </div>
+                                            <div class="text-[11px] text-blue-200">@DailyBeagle_bot • дайджест в 09:00</div>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white/10 text-beagle-mint">Online</span>
+                                </div>
+
+                                <!-- Тело переписки (динамически обновляется через JS) -->
+                                <div id="chat-messages-container" class="p-4 space-y-3.5 bg-[#F8FAFC] max-h-[420px] overflow-y-auto chat-scroll">
+                                    <!-- Контент подставляется скриптом -->
+                                </div>
+
+                                <!-- Нижняя панель ввода (имитация интерфейса Telegram) -->
+                                <div class="bg-white px-4 py-2.5 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-1 rounded-md bg-beagle-card text-beagle-blue font-medium">/sources</span>
+                                        <span>Добавить ссылку или тему...</span>
+                                    </div>
+                                    <span class="w-7 h-7 rounded-full bg-beagle-mint/20 text-beagle-blue flex items-center justify-center">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14M12 5l7 7-7 7"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. БЛОК «КАК ЭТО РАБОТАЕТ» (3 ШАГА) -->
+        <section id="how-it-works" class="py-16 sm:py-20 bg-white border-t border-gray-100">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="max-w-2xl mb-12">
+                    <span class="text-xs font-bold uppercase tracking-widest text-beagle-mint">Простой старт за 60 секунд</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-beagle-blue mt-2">Как работает Daily Beagle</h2>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+                    <!-- Шаг 01 -->
+                    <div class="bg-beagle-card rounded-2xl p-7 card-hover relative overflow-hidden">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="text-3xl font-extrabold text-beagle-blue/20">01</span>
+                            <span class="w-10 h-10 rounded-full bg-beagle-mint flex items-center justify-center text-beagle-blue shadow-xs">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                                </svg>
+                            </span>
+                        </div>
+                        <h3 class="text-lg font-bold text-beagle-blue">Добавьте источники</h3>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm text-beagle-text leading-relaxed">
+                            Отправьте боту ссылки на любые новостные порталы, отраслевые блоги или ветки форумов, за которыми вы следите.
+                        </p>
+                    </div>
+
+                    <!-- Шаг 02 -->
+                    <div class="bg-beagle-card rounded-2xl p-7 card-hover relative overflow-hidden">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="text-3xl font-extrabold text-beagle-blue/20">02</span>
+                            <span class="w-10 h-10 rounded-full bg-beagle-mint flex items-center justify-center text-beagle-blue shadow-xs">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                                </svg>
+                            </span>
+                        </div>
+                        <h3 class="text-lg font-bold text-beagle-blue">Задайте фокус</h3>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm text-beagle-text leading-relaxed">
+                            Опишите обычными словами, какую информацию нужно отбирать (например: «релизы LLM-моделей» или «изменения законов»).
+                        </p>
+                    </div>
+
+                    <!-- Шаг 03 -->
+                    <div class="bg-beagle-card rounded-2xl p-7 card-hover relative overflow-hidden">
+                        <div class="flex items-center justify-between mb-6">
+                            <span class="text-3xl font-extrabold text-beagle-blue/20">03</span>
+                            <span class="w-10 h-10 rounded-full bg-beagle-mint flex items-center justify-center text-beagle-blue shadow-xs">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                            </span>
+                        </div>
+                        <h3 class="text-lg font-bold text-beagle-blue">Читайте выжимку</h3>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm text-beagle-text leading-relaxed">
+                            Ежедневно в удобное время получайте структурированный дайджест прямо в Telegram со ссылками на первоисточники.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. БЛОК «РЕШЕНИЕ: AI-ФИЛЬТР ДЛЯ ВАШИХ НОВОСТЕЙ» (СЛАЙД 3) -->
+        <section id="benefits" class="py-16 sm:py-20 bg-white">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-beagle-blue mb-10">
+                    Решение: AI-фильтр для ваших новостей
+                </h2>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+                    <!-- Карточка 1: Саммари -->
+                    <div class="bg-beagle-card rounded-2xl p-8 card-hover">
+                        <div class="w-12 h-12 rounded-full bg-beagle-mint border-2 border-beagle-blue/20 flex items-center justify-center mb-6">
+                            <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-beagle-blue">Саммари</h3>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                            Мгновенные выжимки из лонгридов и обсуждений любой сложности.
+                        </p>
+                    </div>
+
+                    <!-- Карточка 2: Экономия -->
+                    <div class="bg-beagle-card rounded-2xl p-8 card-hover">
+                        <div class="w-12 h-12 rounded-full bg-beagle-mint border-2 border-beagle-blue/20 flex items-center justify-center mb-6">
+                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-beagle-blue">Экономия</h3>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                            Сокращение времени чтения в разы без потери главного смысла.
+                        </p>
+                    </div>
+
+                    <!-- Карточка 3: Доступность -->
+                    <div class="bg-beagle-card rounded-2xl p-8 card-hover">
+                        <div class="w-12 h-12 rounded-full bg-beagle-mint border-2 border-beagle-blue/20 flex items-center justify-center mb-6">
+                            <svg class="w-6 h-6 text-beagle-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-beagle-blue">Доступность</h3>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                            Сервис всегда под рукой в Telegram по демократичной цене.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. БЛОК «НАШИ ПОЛЬЗОВАТЕЛИ» (СЛАЙД 4) -->
+        <section id="audience" class="py-16 sm:py-20 bg-white border-t border-gray-100">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-beagle-blue mb-10">
+                    Наши пользователи
+                </h2>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
+                    <!-- Левая колонка: Специалисты + Векторная схема фильтрации данных -->
+                    <div class="lg:col-span-6 flex flex-col justify-between gap-6">
+                        <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover">
+                            <h3 class="text-lg sm:text-xl font-bold text-beagle-blue mb-3">Специалисты</h3>
+                            <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                                Ежедневный мониторинг индустрии и технологических трендов в сжатом формате.
+                            </p>
+                        </div>
+
+                        <!-- Аккуратная SVG-схема фильтрации потоков данных (в духе иллюстрации со слайда 4) -->
+                        <div class="bg-white border border-gray-100 rounded-2xl p-5 flex items-center justify-center">
+                            <svg class="w-full max-w-md h-auto" viewBox="0 0 420 150" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Схема AI-фильтрации новостных потоков">
+                                <!-- Соединительные линии -->
+                                <path d="M55 30 H130 V75 H185" stroke="#CBD5E1" stroke-width="1.5"/>
+                                <path d="M55 75 H185" stroke="#CBD5E1" stroke-width="1.5"/>
+                                <path d="M55 120 H130 V75 H185" stroke="#CBD5E1" stroke-width="1.5"/>
+                                <path d="M245 75 H315" stroke="#00D084" stroke-width="2.5"/>
+                                
+                                <!-- Узлы источников слева -->
+                                <rect x="15" y="16" width="44" height="28" rx="6" fill="#F3F4F6" stroke="#94A3B8" stroke-width="1.2"/>
+                                <circle cx="27" cy="30" r="4" fill="#F59E0B"/>
+                                <rect x="35" y="27" width="16" height="6" rx="2" fill="#CBD5E1"/>
+
+                                <rect x="15" y="61" width="44" height="28" rx="6" fill="#F3F4F6" stroke="#94A3B8" stroke-width="1.2"/>
+                                <circle cx="27" cy="75" r="4" fill="#EC4899"/>
+                                <rect x="35" y="72" width="16" height="6" rx="2" fill="#CBD5E1"/>
+
+                                <rect x="15" y="106" width="44" height="28" rx="6" fill="#F3F4F6" stroke="#94A3B8" stroke-width="1.2"/>
+                                <circle cx="27" cy="120" r="4" fill="#0B3B8C"/>
+                                <rect x="35" y="117" width="16" height="6" rx="2" fill="#CBD5E1"/>
+
+                                <!-- Центральный узел AI-фильтра -->
+                                <rect x="185" y="45" width="60" height="60" rx="14" fill="#0B3B8C"/>
+                                <text x="215" y="80" text-anchor="middle" fill="#00D084" font-family="Montserrat, sans-serif" font-weight="700" font-size="14">AI</text>
+
+                                <!-- Итоговый дайджест справа -->
+                                <rect x="315" y="42" width="90" height="66" rx="12" fill="#E6FBF3" stroke="#00D084" stroke-width="1.8"/>
+                                <rect x="328" y="56" width="42" height="6" rx="3" fill="#0B3B8C"/>
+                                <rect x="328" y="70" width="64" height="5" rx="2.5" fill="#64748B"/>
+                                <rect x="328" y="81" width="54" height="5" rx="2.5" fill="#64748B"/>
+                                <circle cx="388" cy="59" r="5" fill="#00D084"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Правая колонка: Студенты + Обычные люди -->
+                    <div class="lg:col-span-6 flex flex-col justify-between gap-6">
+                        <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover flex-1 flex flex-col justify-center">
+                            <h3 class="text-lg sm:text-xl font-bold text-beagle-blue mb-3">Студенты</h3>
+                            <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+        <!-- 6. БЛОК «СРАВНЕНИЕ / ПОЧЕМУ МЫ ЛУЧШЕ» (БЕЗ НАЗВАНИЙ КОНКУРЕНТОВ) -->
+        <section id="comparison" class="py-16 sm:py-20 bg-white border-t border-gray-100">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="max-w-2xl mb-10">
+                    <span class="text-xs font-bold uppercase tracking-widest text-beagle-mint">Сравнение подходов</span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-beagle-blue mt-2">
+                        Почему Daily Beagle удобнее привычных сервисов
+                    </h2>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+                    <!-- Минус 1: Агрегаторы соцсетей -->
+                    <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg sm:text-xl font-bold text-beagle-blue">Агрегаторы соцсетей</h3>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white text-beagle-muted">Ограничение</span>
+                        </div>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                            Ограничены только социальными сетями. Отсутствует глубокий анализ развернутых статей из СМИ и профильных форумов.
+                        </p>
+                    </div>
+
+                    <!-- Минус 2: Нишевые инструменты -->
+                    <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg sm:text-xl font-bold text-beagle-blue">Нишевые контент-платформы</h3>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white text-beagle-muted">Не для всех</span>
+                        </div>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                            Предназначены преимущественно для авторов контента и SMM-редакций, а не для быстрого ежедневного чтения.
+                        </p>
+                    </div>
+
+                    <!-- Минус 3: Классические RSS-агрегаторы -->
+                    <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg sm:text-xl font-bold text-beagle-blue">Профессиональные RSS-сервисы</h3>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white text-beagle-muted">Сложно и дорого</span>
+                        </div>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                            Слишком дорого и перегружено функциями. Требуют ручной настройки лент, фильтров и технических навыков.
+                        </p>
+                    </div>
+
+                    <!-- Выделенная карточка Daily Beagle -->
+                    <div class="bg-beagle-blue text-white rounded-2xl p-7 sm:p-8 shadow-soft card-hover">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg sm:text-xl font-bold text-beagle-mint">Daily Beagle</h3>
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-beagle-mint text-beagle-blue">Ваш AI-помощник</span>
+                        </div>
+                        <div class="w-10 mint-underline my-3"></div>
+                        <ul class="space-y-2.5 text-sm sm:text-base text-white/95">
+                            <li class="flex items-center gap-2.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-beagle-mint shrink-0"></span>
+                                <span>Простой в использовании — запуск за 1 минуту в Telegram</span>
+                            </li>
+                            <li class="flex items-center gap-2.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-beagle-mint shrink-0"></span>
+                                <span>Создан специально для обычного пользователя</span>
+                            </li>
+                            <li class="flex items-center gap-2.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-beagle-mint shrink-0"></span>
+                                <span>Доступный и понятный формат готовых выжимок</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. БЛОК «ТАРИФЫ И БИЗНЕС-МОДЕЛЬ» (СЛАЙД 6) -->
+        <section id="pricing" class="py-16 sm:py-20 bg-white border-t border-gray-100">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-widest text-beagle-muted">Модель дохода: SaaS Подписка</span>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-beagle-blue mt-2">Тарифы Daily Beagle</h2>
+                    </div>
+                    <p class="text-sm text-beagle-muted max-w-md">
+                        Проверьте качество AI-саммари бесплатно на отдельных статьях, а затем подключите автоматический ежедневный мониторинг.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 max-w-4xl mx-auto">
+                    <!-- Тариф «Старт / Free» -->
+                    <div class="bg-beagle-card rounded-2xl p-8 flex flex-col justify-between card-hover">
+                        <div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-beagle-muted">Бесплатный режим</span>
+                                <span class="px-3 py-1 rounded-full bg-white text-beagle-blue text-xs font-semibold">По запросу</span>
+                            </div>
+                            <h3 class="text-2xl font-bold text-beagle-blue mt-3">Старт</h3>
+                            <div class="mt-4 flex items-baseline gap-1">
+                                <span class="text-3xl sm:text-4xl font-extrabold text-beagle-blue">0 ₽</span>
+                                <span class="text-sm text-beagle-muted">/ навсегда</span>
+                            </div>
+                            <div class="w-12 mint-underline my-5"></div>
+
+                            <ul class="space-y-3.5 text-sm text-beagle-text">
+                                <li class="flex items-start gap-3">
+                                    <svg class="w-5 h-5 text-beagle-mint shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span><strong>Мгновенная выжимка конкретной статьи</strong> — просто отправьте боту ссылку на материал</span>
+                                </li>
+                                <li class="flex items-start gap-3">
+                                    <svg class="w-5 h-5 text-beagle-mint shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span>Краткие ключевые тезисы без воды из длинных публикаций</span>
+                                </li>
+                                <li class="flex items-start gap-3">
+                                    <svg class="w-5 h-5 text-beagle-mint shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span>Работает прямо в чате <span class="font-semibold text-beagle-blue">@DailyBeagle_bot</span> без регистрации</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="mt-8">
+                            <a href="https://t.me/DailyBeagle_bot" target="_blank" rel="noopener" onclick="handleBotClick(event)" class="block w-full text-center bg-white hover:bg-beagle-blue hover:text-white text-beagle-blue font-semibold py-3.5 px-6 rounded-xl border border-beagle-blue/20 transition-all text-sm">
+                                Попробовать бесплатно в боте
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Тариф «Pro» (выделенная темно-синяя карточка) -->
+                    <div class="bg-beagle-blue text-white rounded-2xl p-8 flex flex-col justify-between shadow-soft card-hover relative overflow-hidden">
+                        <div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-beagle-mint">Автоматический мониторинг</span>
+                                <span class="px-3 py-1 rounded-full bg-beagle-mint text-beagle-blue text-xs font-bold">Полный доступ</span>
+                            </div>
+                            <h3 class="text-2xl font-bold text-white mt-3">Pro</h3>
+                            <div class="mt-4 flex items-baseline gap-1.5">
+                                <span class="text-3xl sm:text-4xl font-extrabold text-white">290 ₽</span>
+                                <span class="text-sm text-blue-200">/ месяц</span>
+                            </div>
+                            <div class="w-12 mint-underline my-5"></div>
+
+                            <ul class="space-y-3.5 text-sm text-white/95">
+                                <li class="flex items-start gap-3">
+                                    <svg class="w-5 h-5 text-beagle-mint shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span><strong>Ежедневный персональный дайджест</strong> по выбранным новостным сайтам и форумам</span>
+                                </li>
+                                <li class="flex items-start gap-3">
+                                    <svg class="w-5 h-5 text-beagle-mint shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span>Умный AI-отбор только самых важных и релевантных публикаций</span>
+                                </li>
+                                <li class="flex items-start gap-3">
+                                    <svg class="w-5 h-5 text-beagle-mint shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span>Гибкая настройка тем отслеживания и удобного времени рассылки</span>
+                                </li>
+                                <li class="flex items-start gap-3">
+                                    <svg class="w-5 h-5 text-beagle-mint shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span>Плюс безлимитные мгновенные выжимки отдельных ссылок</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="mt-8">
+                            <a href="https://t.me/DailyBeagle_bot" target="_blank" rel="noopener" onclick="handleBotClick(event)" class="block w-full text-center bg-beagle-mint hover:bg-[#00b874] text-beagle-blue font-bold py-3.5 px-6 rounded-xl transition-all text-sm shadow-sm">
+                                Подключить Pro в @DailyBeagle_bot
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 8. ФИНАЛЬНЫЙ CTA-БЛОК -->
+        <section class="py-16 sm:py-20 bg-white">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="bg-beagle-blue rounded-3xl p-8 sm:p-12 lg:p-14 text-center text-white relative overflow-hidden shadow-soft">
+                    <div class="max-w-2xl mx-auto space-y-6 relative z-10">
+                        <span class="inline-block text-xs font-bold uppercase tracking-widest text-beagle-mint">
+                            Готовы экономить время каждый день?
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight">
+                            Перестаньте тратить часы на поиск новостей. Доверьте это Daily Beagle.
+                        </h2>
+                        <p class="text-sm sm:text-base text-blue-100">
+                            Откройте <span class="font-semibold text-white">@DailyBeagle_bot</span> — отправьте первую статью на разбор или настройте свой утренний AI-дайджест.
+                        </p>
+                        <div class="pt-2">
+                            <a href="https://t.me/DailyBeagle_bot" target="_blank" rel="noopener" onclick="handleBotClick(event)" class="inline-flex items-center justify-center gap-2.5 bg-beagle-mint hover:bg-[#00b874] text-beagle-blue font-bold px-8 py-4 rounded-2xl transition-all text-sm sm:text-base shadow-lg">
+                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+                                </svg>
+                                <span>Перейти в @DailyBeagle_bot</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- МИНИМАЛИСТИЧНЫЙ FOOTER -->
+    <footer class="bg-white border-t border-gray-100 py-8">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-2.5">
+                <span class="w-6 h-6 rounded-lg bg-beagle-blue text-white text-xs font-bold flex items-center justify-center">DB</span>
+                <span class="text-sm font-semibold text-beagle-blue">Daily Beagle</span>
+                <span class="text-xs text-beagle-muted">© 2026 Все права защищены</span>
+            </div>
+            <div class="flex items-center gap-6 text-xs font-medium text-beagle-muted">
+                <a href="#how-it-works" class="hover:text-beagle-blue transition-colors">Как работает</a>
+                <a href="#pricing" class="hover:text-beagle-blue transition-colors">Тарифы</a>
+                <a href="https://t.me/DailyBeagle_bot" target="_blank" rel="noopener" onclick="handleBotClick(event)" class="text-beagle-blue font-semibold hover:underline">@DailyBeagle_bot →</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT: ИНТЕРАКТИВНЫЙ ЧАТ, МОБИЛЬНОЕ МЕНЮ И УВЕДОМЛЕНИЯ -->
+    <script>
+        // База сценариев для интерактивного превью чата Telegram
+        const chatScenarios = {
+            it: {
+                userSources: "habr.com/ru/flows/develop, news.ycombinator.com, reddit.com/r/LocalLLaMA",
+                userPrompt: "Отслеживай новые открытые LLM-модели, инструменты для разработчиков и крупные релизы ИИ.",
+                botTime: "09:00",
+                scannedCount: "142 публикаций",
+                digestTitle: "Утренний дайджест: IT и AI",
+                items: [
+                    {
+                        tag: "Релиз модели",
+                        headline: "Вышла новая компактная модель на 14B параметров с контекстом 128K",
+                        summary: "По качеству генерации кода обходит модели прошлого поколения и запускается на одной потребительской видеокарте с 16 ГБ VRAM.",
+                        source: "reddit.com/r/LocalLLaMA"
+                    },
+                    {
+                        tag: "Инструменты",
+                        headline: "Обновление популярного open-source парсера ускорило индексацию в 3 раза",
+                        summary: "Разработчики переписали ядро на Rust и добавили встроенную очистку HTML-страниц от рекламных блоков перед подачей в LLM.",
+                        source: "news.ycombinator.com"
+                    }
+                ]
+            },
+            study: {
+                userSources: "arxiv.org/list/cs.AI/recent, postnauka.org, elementы.ru",
+                userPrompt: "Собирай ключевые исследования по нейробиологии памяти и применению ИИ в медицине.",
+                botTime: "09:00",
+                scannedCount: "89 статей",
+                digestTitle: "Утренний дайджест: Учеба и наука",
+                items: [
+                    {
+                        tag: "Медицина и ИИ",
+                        headline: "Алгоритм научился выявлять ранние биомаркеры по стандартным снимкам за 4 секунды",
+                        summary: "Точность на выборке из 12 000 пациентов составила 94.2%, что помогает врачам быстрее расставлять приоритеты при диагностике.",
+                        source: "arxiv.org"
+                    },
+                    {
+                        tag: "Нейронауки",
+                        headline: "Как интервальное повторение перестраивает синаптические связи во время сна",
+                        summary: "Краткий разбор мета-анализа 40 экспериментов: оптимальный интервал первого повторения составляет 18–24 часа после изучения.",
+                        source: "postnauka.org"
+                    }
+                ]
+            },
+            finance: {
+                userSources: "rbc.ru/finances, smart-lab.ru, bloomberg.com/markets",
+                userPrompt: "Выделяй только решения по ключевой ставке, отчеты крупных техкомпаний и изменения налогов для IT.",
+                botTime: "09:00",
+                scannedCount: "215 новостей",
+                digestTitle: "Утренний дайджест: Финансы и рынки",
+                items: [
+                    {
+                        tag: "Регулирование",
+                        headline: "Уточнены критерии продления льгот для аккредитованных IT-компаний",
+                        summary: "Сохранена пониженная ставка страховых взносов при условии подтверждения доли профильной выручки не ниже 70%.",
+                        source: "rbc.ru"
+                    },
+                    {
+                        tag: "Отчетность",
+                        headline: "Облачный сегмент техгигантов показал рост выручки на 28% год к году",
+                        summary: "Основным драйвером стал спрос корпоративного сектора на инфраструктуру для обучения и инференса нейросетей.",
+                        source: "smart-lab.ru"
+                    }
+                ]
+            }
+        };
+
+        // Отрисовка сообщений в мокапе чата
+        function renderChatTopic(topicKey) {
+            const container = document.getElementById('chat-messages-container');
+            const data = chatScenarios[topicKey];
+            if (!container || !data) return;
+
+            const itemsHtml = data.items.map(item => `
+                <div class="bg-beagle-card/90 rounded-xl p-3 border border-gray-200/70 space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-beagle-mintLight text-beagle-blue">
+                            ${item.tag}
+                        </span>
+                        <span class="text-[11px] text-beagle-muted font-medium">${item.source}</span>
+                    </div>
+                    <div class="text-xs sm:text-[13px] font-bold text-beagle-blue leading-snug">
+                        ${item.headline}
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-beagle-text leading-relaxed">
+                        ${item.summary}
+                    </p>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <!-- Сообщение пользователя (настройка) -->
+                <div class="flex justify-end msg-animate">
+                    <div class="bg-beagle-blue text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 max-w-[88%] shadow-2xs">
+                        <div class="text-[11px] text-beagle-mint font-semibold mb-1">Источники и задача:</div>
+                        <p class="text-[11px] text-blue-100 break-words mb-1.5 font-mono">${data.userSources}</p>
+                        <p class="text-xs leading-snug">«${data.userPrompt}»</p>
+                        <div class="text-[10px] text-blue-200 text-right mt-1">Вчера, 21:15</div>
+                    </div>
+                </div>
+
+                <!-- Ответ бота (утренний AI-дайджест) -->
+                <div class="flex justify-start msg-animate" style="animation-delay: 0.08s;">
+                    <div class="bg-white border border-gray-200/90 rounded-2xl rounded-tl-sm p-3.5 max-w-[94%] shadow-xs space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-2">
+                            <span class="text-xs sm:text-sm font-bold text-beagle-blue">🐶 ${data.digestTitle}</span>
+                            <span class="text-[10px] font-semibold text-beagle-muted bg-beagle-card px-2 py-0.5 rounded-full">
+                                Проверено: ${data.scannedCount}
+                            </span>
+                        </div>
+                        
+                        <div class="space-y-2">
+                            ${itemsHtml}
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1 text-[10px] text-gray-400">
+                            <span>Время чтения: ~45 сек</span>
+                            <span>Сегодня, ${data.botTime}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Инициализация переключателей вкладок
+        document.addEventListener('DOMContentLoaded', () => {
+            renderChatTopic('it');
+
+            const tabs = document.querySelectorAll('.topic-tab');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // Сброс активного состояния всех вкладок
+                    tabs.forEach(t => {
+                        t.classList.remove('bg-beagle-blue', 'text-white');
+                        t.classList.add('text-beagle-muted', 'hover:text-beagle-blue');
+                    });
+                    // Активация выбранной вкладки
+                    tab.classList.add('bg-beagle-blue', 'text-white');
+                    tab.classList.remove('text-beagle-muted', 'hover:text-beagle-blue');
+
+                    const topic = tab.getAttribute('data-topic');
+                    renderChatTopic(topic);
+                });
+            });
+
+            // Мобильное меню
+            const mobileBtn = document.getElementById('mobile-menu-btn');
+            const mobileMenu = document.getElementById('mobile-menu');
+            if (mobileBtn && mobileMenu) {
+                mobileBtn.addEventListener('click', () => {
+                    mobileMenu.classList.toggle('hidden');
+                });
+
+                mobileMenu.querySelectorAll('a').forEach(link => {
+                    link.addEventListener('click', () => {
+                        mobileMenu.classList.add('hidden');
+                    });
+                });
+            }
+        });
+
+        // Плавное всплывающее уведомление при нажатии на кнопку бота (без блокирующего alert)
+        let toastTimeout;
+        function handleBotClick(event) {
+            const toast = document.getElementById('toast-notification');
+            const msg = document.getElementById('toast-message');
+            if (!toast || !msg) return;
+
+            msg.textContent = 'Открываем Telegram-бот @DailyBeagle_bot...';
+            toast.classList.remove('translate-y-24', 'opacity-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
