@@ -392,19 +392,19 @@
                     Наши пользователи
                 </h2>
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-stretch">
                     <!-- Левая колонка: Специалисты + Векторная схема фильтрации данных -->
-                    <div class="lg:col-span-6 flex flex-col justify-between gap-6">
-                        <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover">
+                    <div class="flex flex-col gap-6 sm:gap-8">
+                        <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover flex-1 flex flex-col justify-center">
                             <h3 class="text-lg sm:text-xl font-bold text-beagle-blue mb-3">Специалисты</h3>
                             <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
                                 Ежедневный мониторинг индустрии и технологических трендов в сжатом формате.
                             </p>
                         </div>
 
-                        <!-- Аккуратная SVG-схема фильтрации потоков данных (в духе иллюстрации со слайда 4) -->
-                        <div class="bg-white border border-gray-100 rounded-2xl p-5 flex items-center justify-center">
-                            <svg class="w-full max-w-md h-auto" viewBox="0 0 420 150" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Схема AI-фильтрации новостных потоков">
+                        <!-- Векторная схема фильтрации потоков данных (в духе иллюстрации со слайда 4) -->
+                        <div class="bg-white border border-gray-100 rounded-2xl p-5 sm:p-6 flex items-center justify-center overflow-hidden min-h-[176px]">
+                            <svg class="w-full max-w-md h-auto block" viewBox="0 0 420 150" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Схема AI-фильтрации новостных потоков">
                                 <!-- Соединительные линии -->
                                 <path d="M55 30 H130 V75 H185" stroke="#CBD5E1" stroke-width="1.5"/>
                                 <path d="M55 75 H185" stroke="#CBD5E1" stroke-width="1.5"/>
@@ -439,10 +439,25 @@
                     </div>
 
                     <!-- Правая колонка: Студенты + Обычные люди -->
-                    <div class="lg:col-span-6 flex flex-col justify-between gap-6">
+                    <div class="flex flex-col gap-6 sm:gap-8">
                         <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover flex-1 flex flex-col justify-center">
                             <h3 class="text-lg sm:text-xl font-bold text-beagle-blue mb-3">Студенты</h3>
                             <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                                Быстрая обработка академических источников, профильных публикаций и новостных архивов для учебных работ и исследований.
+                            </p>
+                        </div>
+
+                        <div class="bg-beagle-card rounded-2xl p-7 sm:p-8 card-hover flex-1 flex flex-col justify-center">
+                            <h3 class="text-lg sm:text-xl font-bold text-beagle-blue mb-3">Обычные люди</h3>
+                            <p class="text-sm sm:text-base text-beagle-text leading-relaxed">
+                                Удобство, доступность, экономия времени и сохранение концентрации без бесконечного скроллинга лент.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- 6. БЛОК «СРАВНЕНИЕ / ПОЧЕМУ МЫ ЛУЧШЕ» (БЕЗ НАЗВАНИЙ КОНКУРЕНТОВ) -->
         <section id="comparison" class="py-16 sm:py-20 bg-white border-t border-gray-100">
             <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
